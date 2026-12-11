@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDM Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* PDM explorer template (engineering-harness). Reads pdm.json + baselines/<v>/model_glb_b64.txt.
+   VOICE: workshop drawing sheet, exact and calm. LAYOUT: header+gates -> 3D (x-ray on click) -> baselines -> BOM -> cables -> checks -> findings/HOLD */
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#111215);--panel:light-dark(#fff,#1a1b1f);--ink:light-dark(#16171a,#ecebe6);--mute:light-dark(#5d5f66,#9a9ca3);--line:light-dark(#dcdad3,#2c2e34);--acc:#f0641e;--ok:light-dark(#1d7a46,#4fcf86);--bad:light-dark(#b42318,#ff7a6b);--warn:light-dark(#9a6700,#f5c04a);--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Schibsted Grotesk',system-ui,sans-serif}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px);max-width:1280px;margin:0 auto}
+.eyebrow{font:600 12px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--acc);margin:0 0 10px}
+h1{font-size:clamp(26px,4vw,44px);line-height:1.05;margin:0 0 8px;font-weight:800}h2{font-size:clamp(21px,2.4vw,28px);margin:0 0 10px;font-weight:800}
+.sub{color:var(--mute);margin:0;max-width:75ch}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.chip{font:600 12px var(--mono);padding:5px 9px;border-radius:999px;border:1px solid var(--line)}
+.chip.ok{color:var(--ok);border-color:var(--ok)}.chip.bad{color:var(--bad);border-color:var(--bad)}.chip.open{color:var(--mute)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px}@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.view{position:relative;height:min(68vh,680px);min-height:360px;background:radial-gradient(120% 90% at 50% 15%,#2b2d33,#0b0c0f);border-radius:16px;overflow:hidden}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}.load{position:absolute;inset:0;display:grid;place-items:center;color:#cfd0d4}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+#info h3{margin:0 0 6px;font-size:17px}#info p{margin:4px 0;color:var(--mute);font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:12px}
+button,select{font:inherit;font-size:15px;min-height:42px;padding:0 13px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+input[type=range]{accent-color:var(--acc);width:160px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 7px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-size:12px}
+td.n{text-align:right;font-family:var(--mono)}.scroll{overflow-x:auto}
+.badge{display:inline-block;font:600 11px var(--mono);padding:2px 7px;border-radius:6px;border:1px solid currentColor;white-space:nowrap}
+.kauf{color:#1d6fd6}.est{color:var(--warn)}.meas{color:var(--ok)}.ds{color:var(--mute)}.bad{color:var(--bad)}.okc{color:var(--ok)}
+a{color:var(--acc)}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<div class="band"><p class="eyebrow" id="eb">PDM</p><h1 id="title">…</h1><p class="sub" id="summary"></p><div class="chips" id="gates"></div></div>
+<div class="band" style="padding-top:0">
+ <div class="wrap">
+  <div><div class="view" id="v1"><div class="load" id="l1">Modell lädt…</div></div>
+   <div class="ctl"><select id="bl" aria-label="Baseline"></select>
+    <span id="views"></span><label class="sub">Explosion <input type="range" id="ex" min="0" max="1" step="0.01" value="0"></label>
+    <button id="cab" aria-pressed="true">Kabel</button><button id="buy" aria-pressed="true">Kaufteile</button><button id="reset">Alles zeigen</button></div></div>
+  <div class="card" id="info"><h3>Teil antippen</h3><p>Ein Klick macht das Teil durchsichtig und zeigt hier, was es ist. Doppelklick isoliert es.</p></div>
+ </div>
+</div>
+<div class="band"><h2>Baselines</h2><div class="scroll"><table><thead><tr><th>Version</th><th>Datum</th><th>Basis</th><th>Was sich geändert hat</th><th>Schließt</th><th>Gates</th></tr></thead><tbody id="tb-bl"></tbody></table></div></div>
+<div class="band"><h2>Stückliste</h2>
+ <h3>Druckteile</h3><div class="scroll"><table><thead><tr><th>Teil</th><th>Menge</th><th>Material</th><th>Lage</th><th>Größe mm</th><th>Drucker</th><th>Stützen</th></tr></thead><tbody id="tb-pr"></tbody></table></div>
+ <h3>Kaufteile</h3><div class="scroll"><table><thead><tr><th>Teil</th><th>Menge</th><th>Wofür</th><th>Maße / Status</th><th>Bestand</th><th>Quelle</th></tr></thead><tbody id="tb-buy"></tbody></table></div>
+</div>
+<div class="band"><h2>Kabelplan</h2><div class="scroll"><table><thead><tr><th>Kabel</th><th>Von</th><th>Nach</th><th>Typ</th><th>Weg</th><th>Kaufen</th></tr></thead><tbody id="tb-cab"></tbody></table></div></div>
+<div class="band"><h2>Prüfungen</h2><div class="scroll"><table><thead><tr><th>Prüfung</th><th>Ergebnis</th><th>Details</th></tr></thead><tbody id="tb-chk"></tbody></table></div></div>
+<div class="band"><h2>Befunde und offene Punkte</h2><div class="scroll"><table><thead><tr><th>Id</th><th>Gate</th><th>Befund</th><th>Status</th></tr></thead><tbody id="tb-f"></tbody></table></div><ul id="hold"></ul></div>
+<script type="module">
+import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const P=await fetch('pdm.json').then(r=>r.json());
+const ST={measured:['gemessen','meas'],datasheet:['Datenblatt','ds'],cad:['Hersteller-CAD','ds'],icd:['Zeichnung (ICD)','ds'],assumed:['GESCHÄTZT','est']};
+const st=s=>{const x=ST[s]||['?','bad'];return `<span class="badge ${x[1]}">${x[0]}</span>`;};
+$('#eb').textContent=`PDM · ${P.project} · Baseline ${P.baseline} · Harness ${P.harness_version||'–'}`;$('#title').textContent=P.title||P.project;$('#summary').textContent=P.summary||'';
+$('#gates').innerHTML=(P.gates||[]).map(g=>`<span class="chip ${g.status==='pass'?'ok':g.status==='fail'?'bad':'open'}">${esc(g.id)} ${esc(g.name||'')}: ${esc(g.status||'offen')}</span>`).join('');
+const BL=P.baselines||[];$('#bl').innerHTML=BL.slice().reverse().map(b=>`<option value="${b.version}" ${b.version===P.baseline?'selected':''}>Baseline ${b.version} · ${b.date}</option>`).join('');
+$('#tb-bl').innerHTML=BL.slice().reverse().map(b=>`<tr><td><b>${esc(b.version)}</b></td><td>${esc(b.date)}</td><td>${esc(b.parent||'–')}</td><td>${esc(b.summary)}</td><td>${esc((b.closes||[]).join(', '))}</td><td>${Object.entries(b.gates||{}).map(([k,v])=>esc(k+': '+(v||'offen'))).join(' · ')}</td></tr>`).join('');
+$('#tb-pr').innerHTML=(P.printed||[]).map(p=>`<tr><td><b>${esc(p.name)}</b></td><td class="n">${esc(p.qty)}</td><td>${esc(p.material)}</td><td>${esc(p.orientation)}</td><td class="n">${esc(p.size||'')}</td><td>${esc(p.bed||'')}</td><td class="n ${p.support_mm2>0?'bad':'okc'}">${p.support_mm2??'–'} mm²</td></tr>`).join('');
+$('#tb-buy').innerHTML=[...(P.bought||[]),...(P.fasteners||[]).map(f=>({...f,fast:1}))].map(b=>`<tr><td><span class="badge kauf">KAUFTEIL</span> <b>${esc(b.name)}</b></td><td class="n">${esc(b.qty)}</td><td>${esc(b.role||b.where||'')}</td><td>${esc(b.dims||'')} ${b.fast?'':st(b.dims_status)}</td><td>${esc(b.stock||'')}</td><td>${b.source_url?`<a href="${esc(b.source_url)}" target="_blank" rel="noopener">Quelle</a>`:'<span class="bad">fehlt</span>'}${b.price_eur!=null?` · ${b.price_eur} € (${esc(b.price_date||'?')})`:''}${b.search_term?`<br><span class="sub">${esc(b.search_term)}</span>`:''}</td></tr>`).join('');
+$('#tb-cab').innerHTML=(P.cables||[]).map(c=>`<tr><td><b>${esc(c.id||c.name)}</b></td><td>${esc(c.from)}</td><td>${esc(c.to)}</td><td>${esc(c.type)}${c.angled?' <span class="badge est">90°-Teil</span>':''}</td><td class="n">${esc(c.path_mm??'–')} mm</td><td>${esc(c.buy||'')}</td></tr>`).join('');
+$('#tb-chk').innerHTML=Object.entries(P.checks||{}).map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td class="${v.pass?'okc':'bad'}">${v.pass?'PASS':'FAIL'}</td><td>${esc(v.summary||'')}</td></tr>`).join('');
+$('#tb-f').innerHTML=(P.findings||[]).map(f=>`<tr><td>${esc(f.id)}</td><td>${esc(f.gate||'')}</td><td>${esc(f.text)}</td><td>${esc(f.status||'offen')}</td></tr>`).join('');
+$('#hold').innerHTML=(P.hold||[]).map(h=>`<li><span class="badge est">GESCHÄTZT</span> ${esc(typeof h==='string'?h:h.text)}${h.ways?` <span class="sub">(${esc(h.ways)})</span>`:''}</li>`).join('');
+const meta={};for(const b of P.bought||[])if(b.mesh)meta[b.mesh]=b;for(const p of P.printed||[])if(p.mesh)meta[p.mesh]=p;
+const metaFor=n=>{for(const [k,v] of Object.entries(meta)){const re=new RegExp('^'+k.replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*')+'$');if(re.test(n))return v;}return null;};
+/* 3D */
+const el=$('#v1');const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setPixelRatio(Math.min(devicePixelRatio,2));el.prepend(r.domElement);r.toneMapping=THREE.ACESFilmicToneMapping;
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,0.002,8),ctl=new OrbitControls(cam,r.domElement);ctl.enableDamping=true;
+sc.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),0.04).texture;sc.environmentIntensity=0.25;r.toneMappingExposure=0.85;
+sc.add(new THREE.HemisphereLight(0xffffff,0x30333a,0.8));const k=new THREE.DirectionalLight(0xffffff,2.2);k.position.set(0.3,0.6,0.4);sc.add(k);sc.add(new THREE.GridHelper(1,40,0x555a62,0x2e3138));
+const fit=()=>{const w=el.clientWidth,h=el.clientHeight;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();};new ResizeObserver(fit).observe(el);fit();
+let root=null,all=[],center=new THREE.Vector3(),size=0.3;
+const V=P.views||{front:[0.5,0.35,-0.5],op:[-0.4,0.4,0.5],top:[0,0.8,-0.01],under:[0.4,-0.05,-0.45]};
+$('#views').innerHTML=Object.keys(V).map(v=>`<button data-v="${v}">${({front:'Vorne',op:'Bediener',top:'Oben',under:'Unten'})[v]||v}</button>`).join(' ');
+const setView=v=>{const p=V[v];cam.position.set(center.x+p[0]*size/0.3,center.y+p[1]*size/0.3,center.z+p[2]*size/0.3);ctl.target.copy(center);ctl.update();};
+$('#views').addEventListener('click',e=>e.target.dataset.v&&setView(e.target.dataset.v));
+async function load(v){$('#l1')&&($('#l1').textContent='Modell lädt…');const txt=await fetch(`baselines/${v}/model_glb_b64.txt`).then(r=>r.ok?r.text():fetch('model_glb_b64.txt').then(x=>x.text()));
+ const bin=Uint8Array.from(atob(txt.trim()),c=>c.charCodeAt(0));const g=await new Promise((ok,no)=>new GLTFLoader().parse(bin.buffer,'',ok,no));
+ if(root)sc.remove(root);root=g.scene;all=[];root.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.userData.n=o.name||o.parent?.name;o.userData.p0=o.position.clone();o.geometry.computeBoundingBox();o.userData.c=o.geometry.boundingBox.getCenter(new THREE.Vector3());all.push(o);}});
+ const bb=new THREE.Box3().setFromObject(root);root.position.y-=bb.min.y;sc.add(root);const b2=new THREE.Box3().setFromObject(root);b2.getCenter(center);size=b2.getSize(new THREE.Vector3()).length()/2;
+ $('#l1')&&$('#l1').remove();setView(Object.keys(V)[0]);applyEx();window.__ready=true;}
+$('#bl').addEventListener('change',e=>load(e.target.value));
+const isCab=n=>/^BUY_(cable|ffc|plug)/.test(n),isBuy=n=>n.startsWith('BUY_');
+function applyEx(){const t=+$('#ex').value;for(const o of all){const c=o.userData.c,d=new THREE.Vector3(c.x-center.x,c.y-center.y,c.z-center.z).multiplyScalar(t*0.9);o.position.copy(o.userData.p0).add(d);}}
+$('#ex').addEventListener('input',applyEx);
+const tog=(id,f)=>$(id).addEventListener('click',e=>{const on=e.target.getAttribute('aria-pressed')!=='true';e.target.setAttribute('aria-pressed',on);for(const o of all)if(f(o.userData.n))o.visible=on;});
+tog('#cab',isCab);tog('#buy',n=>isBuy(n)&&!isCab(n));
+const xr=(o,on)=>{o.material.transparent=on;o.material.opacity=on?0.18:1;o.material.depthWrite=!on;o.userData.xr=on;};
+$('#reset').addEventListener('click',()=>{for(const o of all){o.visible=true;xr(o,false);}$('#cab').setAttribute('aria-pressed','true');$('#buy').setAttribute('aria-pressed','true');});
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null;
+const pick=e=>{const b=r.domElement.getBoundingClientRect();mp.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(mp,cam);return ray.intersectObjects(all.filter(o=>o.visible),false).find(h=>!h.object.userData.xr)?.object||ray.intersectObjects(all.filter(o=>o.visible),false)[0]?.object;};
+r.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+r.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const o=pick(e);if(!o)return;xr(o,!o.userData.xr);show(o.userData.n);});
+r.domElement.addEventListener('dblclick',e=>{const o=pick(e);if(!o)return;for(const x of all)x.visible=(x===o);show(o.userData.n);});
+function show(n){const m=metaFor(n)||{};const buy=isBuy(n);
+ $('#info').innerHTML=`<h3>${buy?'<span class="badge kauf">KAUFTEIL</span> ':''}${esc(m.name||n)}</h3><p>${esc(m.role||m.where||'')}</p>`+(buy?`<p>Maße: ${esc(m.dims||'–')} ${st(m.dims_status)}</p><p>Bestand: ${esc(m.stock||'–')}</p><p>${m.source_url?`<a href="${esc(m.source_url)}" target="_blank" rel="noopener">Quelle öffnen</a>`:'<span class="bad">Quelle fehlt</span>'}</p>`:`<p>${esc(m.material||'')} · ${esc(m.orientation||'')} · ${esc(m.qty?('× '+m.qty):'')}</p>`)+`<p class="sub">Klick: durchsichtig an/aus · Doppelklick: isolieren · „Alles zeigen“ setzt zurück</p>`;}
+window.__render=()=>r.render(sc,cam);window.__view=setView;window.__explode=t=>{$('#ex').value=t;applyEx();};
+(function loop(){ctl.update();r.render(sc,cam);requestAnimationFrame(loop);})();
+load(P.baseline);
+</script></body></html>

@@ -1,6 +1,19 @@
 # AREM Cell Tools
 
-Open-source tools from the AREM Labs workshop for FDM print jobs, mechanical design reviews, and local Bambu Studio plate inspections. Each directory runs independently and includes a small example. Start with the [illustrated walkthroughs](https://arem-labs.lkstimm.chatgpt.site/open-source/) or [open the PDM example in your browser](https://arem-labs.lkstimm.chatgpt.site/open-source/explorer/).
+The [Engineering Harness](engineering-harness/) is the Claude plugin we use at AREM Labs to design and review printed hardware. It connects a mechanical brief to CAD, a parts list, assembly instructions and a versioned print handoff. The repository also contains three standalone tools for print preparation, PDM and Bambu Studio.
+
+## Install the Engineering Harness in Claude Code
+
+```sh
+claude plugin marketplace add lkstimm/arem-cell-tools
+claude plugin install engineering-harness@arem-cell-tools
+```
+
+Open a new Claude Code session and run `/engineering-harness:engineering-harness`. For example, ask it to plan a printed camera bracket, identify the dimensions that need measuring, and prepare the first design review. The plugin also includes skills for independent gate reviews, design for assembly, inventory and printed servo mechanisms.
+
+[Plugin source and setup](engineering-harness/) · [Download the Claude plugin](https://github.com/lkstimm/arem-cell-tools/releases/download/engineering-harness-v0.12.1/engineering-harness.plugin) · [Open the PDM example](https://arem-labs.lkstimm.chatgpt.site/open-source/explorer/)
+
+## Standalone tools
 
 | Tool | Start with | What you get |
 | --- | --- | --- |

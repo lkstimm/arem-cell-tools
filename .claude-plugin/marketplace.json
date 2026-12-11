@@ -1,0 +1,13 @@
+{
+  "name": "arem-cell-tools",
+  "owner": {
+    "name": "AREM Labs"
+  },
+  "plugins": [
+    {
+      "name": "engineering-harness",
+      "source": "./engineering-harness",
+      "description": "Mechanical design and independent review for printed hardware, from CAD checks and assembly planning to versioned print handoff."
+    }
+  ]
+}

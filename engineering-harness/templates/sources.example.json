@@ -1,0 +1,19 @@
+{
+ "OBX-B-130": {"source_url": "https://www.amazon.de/s?k=SmallRig+VB99+SE+V-Mount"},
+ "OBX-B-131": {"source_url": "https://www.amazon.de/s?k=SmallRig+2987+Mini+V-Mount"},
+ "OBX-B-141": {"source_url": "https://ouster.com/products/hardware/os0-lidar-sensor"},
+ "OBX-B-140": {"source_url": "", "stock": "vorhanden (PreAct, nicht mehr im Handel)"},
+ "OBX-B-132": {"source_url": "", "stock": "vorhanden (Modell offen)"},
+ "OBX-B-120": {"source_url": "https://www.amazon.de/s?k=ESP32-C3+Super+Mini"},
+ "OBX-B-122": {"source_url": "https://www.amazon.de/s?k=Buchsenleiste+2.54+1x7+gewinkelt"},
+ "OBX-B-160": {"source_url": "https://www.molex.com/en-us/products/part-detail/151660281"},
+ "OBX-B-161": {"source_url": "https://www.amazon.de/s?k=USB-C+3.2+Verlängerung+0.3m+90+Grad"},
+ "OBX-B-162": {"source_url": "", "stock": "Kabel je Route siehe Kabelplan"},
+ "OBX-N-221": {"source_url": "https://www.amazon.de/s?k=Gewindestange+M3+DIN+976"},
+ "OBX-N-213": {"source_url": "https://www.amazon.de/s?k=Abstandsbolzen+M3+25mm+Innen+Innen"},
+ "OBX-N-216": {"source_url": "https://www.amazon.de/s?k=ISO+8734+Zylinderstift+2x6"},
+ "OBX-N-212 ISO 4762 M3×8 (v8)": {"source_url": "https://www.amazon.de/s?k=ISO+4762+M3×8"},
+ "OBX-N-215 ISO 4762 M3×8": {"source_url": "https://www.amazon.de/s?k=ISO+4762+M3×8"},
+ "OBX-N-215 ISO 4762 M3×6": {"source_url": "https://www.amazon.de/s?k=ISO+4762+M3×6"},
+ "OBX-N-215 Zylinderschraube 1/4\"-20 UNC × ≈12 (Kamerastandard, Länge am Teil prüfen)": {"source_url": "", "stock": "liegt der SmallRig 2987 bei"}
+}

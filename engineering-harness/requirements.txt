@@ -1,0 +1,9 @@
+# Mesh checks, plots, tolerance analysis and geometric QA
+numpy
+trimesh
+manifold3d==3.5.5
+scipy
+rtree
+matplotlib
+shapely
+scikit-image

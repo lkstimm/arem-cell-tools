@@ -1,0 +1,32 @@
+{
+ "project": "onebox-rig",
+ "title": "Onebox Rig: Aufspannplatte mit Stiftraster",
+ "summary": "Handrig mit OAK 4 FFC, fünf Kameras, Mojave; Pods auf 2 Stiften + 1 Schraube.",
+ "baseline": "v7",
+ "harness_version": "0.1.0",
+ "printer": "a1mini",
+ "print_defaults": {"material": "PETG", "density": 1.27, "fill": 0.55, "settings": "0.2 mm, 4 walls, 25 % gyroid"},
+ "views": {"front": [0.5, 0.35, -0.5], "op": [-0.4, 0.4, 0.5], "top": [0, 0.8, -0.01], "under": [0.4, -0.05, -0.45]},
+ "requirements": [
+  {"id": "R1", "text": "Pods repeatable to <= 0.15 mm after remount", "verify": "tolerance_stack chain 'pin repeatability' + coupon"},
+  {"id": "R2", "text": "iPhone cameras have a free field of view", "verify": "FOV frustum clash check"},
+  {"id": "R3", "text": "All parts print on the A1 mini", "verify": "fdm_check --printer a1mini"}
+ ],
+ "interfaces": [{"id": "I1", "text": "Pod: 2 x pin d3 + 1 x M3 from the top, grid 15 mm"}],
+ "printed": [
+  {"name": "cam_pod", "mesh": "cam_pod_*", "qty": 5, "material": "PETG", "orientation": "aufrecht", "size": "30 x 26 x 51", "bed": "A1 mini", "support_mm2": 0}
+ ],
+ "bought": [
+  {"name": "SmallRig VB99 SE", "mesh": "BUY_battery_VB99", "qty": 1, "role": "Strom", "mass_g": 595, "dims": "112 x 72 x 54", "dims_status": "datasheet",
+   "source_url": "https://www.smallrig.com/", "price_eur": null, "price_date": null, "inventory_id": "vb99se", "search_term": "SmallRig VB99 SE"},
+  {"name": "VEMONT 7-in-1 USB-C Hub", "mesh": "BUY_hub", "qty": 1, "role": "USB", "mass_g": 60, "dims": "136 x 25 x 11", "dims_status": "assumed",
+   "source_url": "https://www.amazon.de/s?k=VEMONT+USB+C+Hub+7+in+1", "inventory_id": "vemont-hub", "search_term": "VEMONT USB C Hub 7 in 1 10Gbps"}
+ ],
+ "fasteners": [{"name": "Zylinderschraube M3 x 8 DIN 912", "qty": 15, "where": "Pods, OAK-Klemmen", "source_url": "https://www.amazon.de/s?k=M3+Innensechskant+Sortiment"}],
+ "cables": [{"id": "C1", "from": "VB99 USB-C PD", "to": "Hub PD", "type": "USB-C/USB-C 100 W", "angled": true, "path_mm": 167, "buy": "30 cm, 90° Stecker"}],
+ "checks": {"fdm": {"pass": true, "summary": "13 Teile, 0 mm² Stützen, alle A1 mini"}},
+ "gates": [{"id": "G1", "name": "Konzept", "status": "pass"}, {"id": "G2", "name": "Druckfreigabe", "status": "open"}],
+ "findings": [{"id": "F1", "gate": "G2", "severity": "major", "text": "Kabel laufen durch Bauteile", "status": "open"}],
+ "hold": [{"text": "VEMONT Maße", "ways": "messen / Recherche / Mail an VEMONT"}],
+ "baselines": []
+}

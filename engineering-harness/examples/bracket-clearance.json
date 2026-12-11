@@ -1,0 +1,23 @@
+[
+  {
+    "name": "Bracket slot minus tab width (mm)",
+    "req": {
+      "min": 0.15,
+      "max": 0.65
+    },
+    "items": [
+      {
+        "name": "Slot width",
+        "nom": 10.4,
+        "tol": 0.1,
+        "sign": 1
+      },
+      {
+        "name": "Tab width",
+        "nom": 10.0,
+        "tol": 0.1,
+        "sign": -1
+      }
+    ]
+  }
+]
