@@ -1,0 +1,9 @@
+{
+  "name": "review-plate",
+  "bed": { "width_mm": 180, "depth_mm": 180 },
+  "gap_mm": 7,
+  "edge_mm": 8,
+  "parts": [
+    { "name": "Layout sample", "stl": "calibration-parts.stl", "qty": 2, "support": false }
+  ]
+}

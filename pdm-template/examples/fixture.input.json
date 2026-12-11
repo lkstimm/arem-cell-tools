@@ -1,0 +1,31 @@
+{
+  "project": "inspection-fixture",
+  "title": "Bench inspection fixture",
+  "summary": "Example design record for a small printed fixture with a removable stop, locator pins and a cable between two dummy connectors. CAD example only.",
+  "harness_version": "0.12.1",
+  "printer": "180 mm reference bed",
+  "requirements": [
+    {"id": "R1", "text": "The example assembly fits within a 160 × 100 mm inspection area.", "verify": "Compute the plan-view envelope from the exported vertices."}
+  ],
+  "interfaces": [
+    {"id": "I1", "text": "The removable stop and the two locating pins reference the fixture base."}
+  ],
+  "baselines": [
+    {
+      "version": "v0.1",
+      "date": "2026-12-10",
+      "parent": null,
+      "summary": "Initial stop with square interface.",
+      "closes": [],
+      "stop_rev": "A"
+    },
+    {
+      "version": "v0.2",
+      "date": "2026-12-11",
+      "parent": "v0.1",
+      "summary": "Add a stepped stop face and show the connector clearance.",
+      "closes": ["F1"],
+      "stop_rev": "B"
+    }
+  ]
+}

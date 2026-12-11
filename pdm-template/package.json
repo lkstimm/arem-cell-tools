@@ -1,0 +1,9 @@
+{
+  "name": "arem-pdm-template",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone viewer and example for versioned mechanical assembly baselines",
+  "dependencies": {
+    "three": "0.162.0"
+  }
+}
