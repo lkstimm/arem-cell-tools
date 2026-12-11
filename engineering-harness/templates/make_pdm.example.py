@@ -1,10 +1,30 @@
 """Historical Onebox v8 PDM builder. Supply the named project outputs shown below.
 
-For a ready-to-read schema example, see pdm.example.json beside this script.
+Run from the target project directory or pass its check and export directories.
+For a standalone schema sample, see pdm.example.json beside this script.
 """
-import json, os, glob, re
-H = os.path.dirname(os.path.abspath(__file__)); V3 = os.path.dirname(H); O = os.path.join(V3, "out8")
-L = lambda p: json.load(open(p))
+import argparse
+import glob
+import json
+import os
+from pathlib import Path
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--checks-dir", type=Path, default=Path.cwd())
+parser.add_argument("--exports-dir", type=Path, default=Path.cwd().parent / "out8")
+parser.add_argument("--output", type=Path, default=Path.cwd() / "pdm.json")
+args = parser.parse_args()
+H = args.checks_dir
+O = args.exports_dir
+
+
+def L(path):
+    file = Path(path)
+    if not file.is_file():
+        raise SystemExit(f"Missing project input: {file}. Supply the historical check/export inputs or read pdm.example.json for the schema.")
+    return json.loads(file.read_text(encoding="utf-8"))
+
+
 rig = L(os.path.join(O, "rig8.json")); fdm = L(os.path.join(H, "fdm.json")); clash = L(os.path.join(H, "clash.json"))
 fov = L(os.path.join(H, "fov.json")); st = L(os.path.join(H, "stiff_out.json")); tags = L(os.path.join(O, "tags8.json"))
 cab = L(os.path.join(O, "cables8.json")); lfov = L(os.path.join(H, "lidar_fov.json"))
@@ -91,5 +111,5 @@ pdm = dict(project="onebox-rig", title="Onebox Rig v8 – Puzzle-Platte, EG-70, 
            baselines=[dict(version="v7", date="2026-12-02", parent="v6", summary="Spannplatte 250 x 190 mit Stiftraster, Pods 2 Stifte + 1 Schraube", closes=[], gates={"G1": "pass"}),
                       dict(version="v8", date="2026-12-02", parent="v7", summary="4-teilige Platte, Pitch-Pods, EG-70 vorn, VB99 hinten, iPhone-Klemme, Ouster OS0 (Ouster-CAD), Trigger, AprilTags",
                            closes=["Kabel durch Bauteile", "iPhone fällt heraus", "Platte zu groß für A1 mini", "ECO65-Bild falsch"], gates={"G1": "pass", "G2": "open"})])
-json.dump(pdm, open(os.path.join(H, "pdm.json"), "w"), indent=1, ensure_ascii=False)
+args.output.write_text(json.dumps(pdm, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 print("ok", len(printed), len(bought), len(cables))
