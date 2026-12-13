@@ -1,7 +1,7 @@
 {
   "name": "engineering-harness",
-  "version": "0.12.1",
-  "description": "Lukas's mechanical engineering harness for FDM-printed rigs, grippers, mounts and fixtures: design rules distilled from past corrections, mesh-based checks (print, clash incl. cables and connector envelopes, tool access, assembly paths, tolerance chains, mass/CoM, BOM sources, inventory), an engineer's review loop (text + cross sections at every interface), fastener pairing with Tabellenbuch fits and FDM edge distances, an as-built register with backwards-compatibility checks for already printed parts, a cable plan check (plug bodies, pull space, routes, lengths vs stock), a release-to-print gate with fit coupons and a Bambu Studio 3MF export that only runs after G2, and a PDM-style artifact with versioned baselines; text-to-cad (build123d) as CAD runtime with exact pose/sweep interference, joint stops, DFM, FEA and drawings bridged into the checks and the PDM explorer. Mandatory holistic DFA pass (dfa-review): challenge parts, fasteners and adjustability, print-in-place and snap fits first. Parts list, part numbers, STEP and assembly instructions are regenerated from the model on every change and gated by sync_check. Retention check (every part held in 26 directions), joint check (pins locate, screws hold: a screw behind every tipping edge) and a print-export interface in the artifact. Mandatory form pass (form_round.py + form_check.py): load-path shaped members, fillet/chamfer transitions, broken edges, exact interfaces, part id + brand embossing; FAIL blocks the print bed. New skill printed-mechanism: idea-to-print-bed loop for small servo mechanisms (kinematic parameter model, stroke/gear/hardware-insertion/hex-key checks, SDF form pass with manifold branding, two-state GLB baselines with downloads, Bambu plate, go-gate), with the OBX-G-100 mini gripper as template. 0.11: final_qa.py gate (clearance matrix over mechanism states with declared contacts, fits, tolerance chains, retention) before every plate; gcode_preview.py visual check of the sliced plate; visual QA every couple of steps. 0.12: as-printed fits per orientation + fit coupon, steel/lying pins, interface threads from STEP, actuators screwed not friction (final_qa 4a), unsupported-overhang map in gcode_preview (no support switch-off for conflicts).",
+  "version": "0.18.0",
+  "description": "Mechanical engineering for printed hardware. Plan load paths, interfaces, assemblies and cables, review every fastener from insertion to service, run geometry and print checks, and preserve the evidence in versioned PDM baselines. Includes five skills and a gated Bambu 3MF handoff.",
   "author": {
     "name": "Lukas Timm"
   },
@@ -26,7 +26,9 @@
     "robotics",
     "servo",
     "sts3215",
-    "text-to-cad"
+    "text-to-cad",
+    "assembly",
+    "fastener-access"
   ],
   "license": "MIT",
   "repository": "https://github.com/lkstimm/arem-cell-tools"

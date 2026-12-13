@@ -2,7 +2,7 @@
 """Final QA before ANY print plate (Lukas, 11 Dec 2026: "Wir machen immer final QA: clearance, tolerance chains,
 everything properly defined in assembly"). One command, one verdict; FAIL = no plate.
 
-final_qa.py spec.json [--json out.json]
+final_qa.py spec.json [--pdm pdm.json] [--json out.json]
 
 spec.json
 {
@@ -30,6 +30,11 @@ spec.json
 Look at the section views of every interface as well (section_views.py): numbers do not see a missing chamfer.
 """
 import argparse, fnmatch, glob, json, os, subprocess, sys
+from pathlib import Path
+if __package__:
+    from . import fastener_gate
+else:
+    import fastener_gate
 import numpy as np, trimesh
 try:
     import manifold3d as mf
@@ -83,7 +88,7 @@ def clearance(spec):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('spec'); ap.add_argument('--json'); A = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument('spec'); ap.add_argument('--json'); ap.add_argument('--pdm'); A = ap.parse_args()
     spec = json.load(open(A.spec)); base = os.path.dirname(os.path.abspath(A.spec))
     spec['states'] = {k: os.path.join(base, v) for k, v in spec['states'].items()}
     if not spec['states']:
@@ -94,6 +99,28 @@ def main():
     if mf is None:
         sys.exit('FAIL final QA requires manifold3d for overlap checks')
     out = {}; fail = 0
+    print('== 0 fastener installation, seat and direct service')
+    try:
+        ref=Path(A.pdm) if A.pdm else Path(base)/spec.get('pdm','pdm.json')
+        pdm=fastener_gate.load_json(ref) if A.pdm or 'pdm' in spec or ref.exists() else {}
+        names={k:fastener_gate.mesh_names(d) for k,d in spec['states'].items()}
+        if (fastener_gate.required(pdm,set().union(*names.values())) or
+                fastener_gate.required(spec) or 'fastener_state' in spec):
+            fastener_gate.need(pdm, 'provide the PDM for the assembly')
+            key=spec.get('fastener_state',next(iter(names)))
+            fastener_gate.need(key in names,'invalid fastener_state')
+            fastener_gate.need(all(s==names[key] for s in names.values()),'fastener assembly changes between states')
+            report=fastener_gate.enforce(pdm,spec['states'][key],plate=True,pdm_file=ref)
+            fastener_gate.need(report is not None,'missing fastener evidence')
+            out['fastener_review']={'sha256':fastener_gate.digest(report),'count':len(report['rows']),'status':'PASS'}
+        else:
+            out['fastener_review']={'status':'N/A'}
+    except (ValueError,KeyError,TypeError,OSError) as exc:
+        out['fastener_review']={'status':'FAIL','error':str(exc)}
+        if A.json:
+            Path(A.json).write_text(json.dumps(out,indent=2))
+        sys.exit(f'FAIL final QA: {exc}')
+    print('  '+out['fastener_review']['status'])
     print('== 1 clearance matrix (min %.2f mm)' % spec.get('min_clearance', 0.3))
     out['clearance'] = clearance(spec)
     for r in out['clearance']:

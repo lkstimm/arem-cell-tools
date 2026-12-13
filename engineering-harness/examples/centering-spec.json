@@ -1,0 +1,29 @@
+{
+  "scope": "Synthetic housing in mm. Replace the reference surfaces and targets for the actual assembly.",
+  "frame": [
+    "rail_A",
+    "rail_B"
+  ],
+  "datums": [
+    {
+      "id": "boss",
+      "parts": [
+        "panel"
+      ],
+      "limit": 1.5,
+      "normal": "+Z",
+      "recess_min_mm": 1.0
+    }
+  ],
+  "keepouts": [
+    {
+      "id": "access",
+      "from": [
+        "panel"
+      ],
+      "side": "+Z",
+      "length": 35,
+      "margin": 2
+    }
+  ]
+}

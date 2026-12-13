@@ -1,0 +1,50 @@
+{
+  "revision": "coupon-v1",
+  "description": "Synthetic annular coupon in mm. Generate the matching STLs with scripts/test_fastener_gate.py --fixture DIR. The example stays on HOLD until joint evidence is verified.",
+  "stages": [
+    {
+      "id": "clamp",
+      "pose": "Coupon flat on a bench, socket facing up",
+      "present": ["BUY_base", "coupon", "HWS_clamp"]
+    }
+  ],
+  "service": {
+    "present": ["BUY_base", "coupon", "HWS_clamp"]
+  },
+  "items": {
+    "HWS_clamp": {
+      "kind": "screw",
+      "stage": "clamp",
+      "mate": "BUY_base",
+      "seat": "coupon",
+      "seat_type": "flat",
+      "seat_gap_mm": 0.0,
+      "seat_travel_mm": 0.0,
+      "head": [0.0, 0.0, 6.0],
+      "axis": [0.0, 0.0, 1.0],
+      "drive": "2 mm hex socket",
+      "tool_d": 2.65,
+      "tool_length": 60.0,
+      "handle_d": 18.0,
+      "handle_length": 90.0,
+      "hand_d": 42.0,
+      "reserve_mm": 0.2,
+      "service_policy": "direct",
+      "joint": {
+        "source": "Synthetic coupon dimensions from test_fastener_gate.py, no hardware qualification",
+        "pairing": "M2.5 by 6 socket screw into the tapped base",
+        "fit": "3 mm coupon hole, 2.5 mm shank, simplified thread envelope",
+        "rotation_or_insertion": "Insert along negative Z and turn from above",
+        "counterhold": "Fixture holds base at its perimeter",
+        "seat_strength": "Synthetic geometry only. Validate bearing stress and preload on a physical coupon.",
+        "engagement_mm": 2.5,
+        "min_engagement_mm": 2.0,
+        "tip_gap_mm": 2.5,
+        "min_tip_gap_mm": 0.5,
+        "bearing_mm2": 8.83,
+        "min_bearing_mm2": 8.0,
+        "verified": false
+      }
+    }
+  }
+}

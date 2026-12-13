@@ -1,6 +1,10 @@
 # Engineering Harness for Claude
 
-This is AREM Labs’ Claude plugin for mechanical engineering, developed by Lukas Timm. Version 0.12.1 includes five skills, 33 Python scripts, a PDM explorer and a worked servo-mechanism template. Given a brief for a fixture or gripper, Claude can use the plugin to record assumptions, check model geometry, produce the assembly documents and prepare a reviewable build plate.
+This is AREM Labs’ Claude plugin for mechanical engineering, developed by Lukas Timm. Version 0.18.0 includes five skills, geometry and release checks, a PDM explorer and a worked servo-mechanism template. Given a brief for a fixture or gripper, Claude can use the plugin to record assumptions, check model geometry, produce the assembly documents and prepare a reviewable build plate.
+
+## Fastener access in 0.18.0
+
+Every revision with hardware now needs a [fastener review](skills/engineering-harness/references/fastener-review.md). It checks the complete approach, bearing face and service access in the declared assembly poses. A missing, stale or unresolved review blocks draft and released plates. Baseline history retains the evidence. Try the [synthetic coupon](examples/fastener-plan.json) and run `python -B -m unittest discover -s scripts` for regression tests.
 
 ## Install
 
@@ -13,7 +17,7 @@ claude plugin install engineering-harness@arem-cell-tools
 
 Open a fresh session in your design project. Start with `/engineering-harness:engineering-harness` and describe the part, loads, interfaces and intended printer. To try the source directly from the repository root, run `claude --plugin-dir ./engineering-harness`.
 
-For a Claude client that supports custom plugin uploads, download [engineering-harness.plugin](https://github.com/lkstimm/arem-cell-tools/releases/download/engineering-harness-v0.12.1/engineering-harness.plugin) and upload it using the client's plugin settings. [Claude plugin guide](https://support.claude.com/en/articles/13837440-use-plugins-in-claude)
+For a Claude client that supports custom plugin uploads, download [engineering-harness.plugin](https://github.com/lkstimm/arem-cell-tools/releases/download/engineering-harness-v0.18.0/engineering-harness.plugin) and upload it using the client's plugin settings. [Claude plugin guide](https://support.claude.com/en/articles/13837440-use-plugins-in-claude)
 
 ## Five entry points
 
@@ -45,7 +49,7 @@ The AprilTag geometry utility also uses CadQuery and OpenCV with the ArUco modul
 
 ## Source and license
 
-This public package preserves the original 0.12.1 workflows, scripts and templates. Machine-specific paths and private workspace references have been adapted for other installations. The public exporter reads both gate formats used by the PDM templates and verifies each part’s release status. Final clearance QA requires an actual mesh for each state and the manifold overlap engine. The included gripper example is the historical OBX-G-100 v0.4 design. AREM’s plugin and original examples are distributed under the [MIT License](LICENSE). External dependencies and vendor CAD retain their own licenses.
+This package includes the original examples alongside the current checks. Regenerate evidence before reusing a historical template for a new build. Machine-specific paths and private workspace references have been adapted for other installations. The public exporter reads both gate formats used by the PDM templates and verifies each part’s release status. Final clearance QA requires an actual mesh for each state and the manifold overlap engine. The included gripper example is the historical OBX-G-100 v0.4 design. AREM’s plugin and original examples are distributed under the [MIT License](LICENSE). External dependencies and vendor CAD retain their own licenses.
 
 ## Development history
 
@@ -71,3 +75,18 @@ Part numbers with revision + version alias (registry template, shown in the expl
 
 ## printed-mechanism (0.10.0)
 Idea → kinematics → part model → stroke/hardware/tool checks → form pass + branding → two-state PDM baselines → Bambu plate → go-gate, for small mechanisms around a bought actuator. Template: `templates/servo-mechanism/` (OBX-G-100 mini parallel gripper on the Feetech STS3215).
+
+## 0.13.0 · Lokaler Prüfstand
+scripts/stereo_workspace.py prüft drei Köpfe pro Stellung gegen die Dreiecke aller Bauteile. Siehe stereo_workspace.md. scripts/verify_history.py prüft Eltern, Abhängigkeiten, Hashes und Befunde einschließlich geschlossener IDs. Externe Eltern einzeln mit --external benennen. BOM-Gruppen aus bom_from_model.py werden als Musterlisten gelesen. Mit python -m unittest discover -s scripts die Regressionen prüfen.
+
+## 0.14.0 · Einbaulage und Service
+Mit `python -B scripts/datum_keepout.py MESHES SPEC --json out.json` die Baugruppe in Millimetern prüfen. Das Beispiel in `examples/centering-spec.json` beschreibt die Referenzkontur frame und begrenzte Abstände der Hüllmitten datums in XY. Positive oder negative X-, Y- oder Z-Richtung für die Prüfvolumina keepouts wählen, Maße und Annahmen im Projekt festhalten. `half` bezeichnet halbe Kantenlängen eines quaderförmigen Abzugsraums in XYZ, die Achse des Abzugs wird durch length ersetzt. Alternativ erweitert margin den Hüllquerschnitt in den beiden anderen Richtungen. Der Spalt gap vom Bauteil beträgt standardmäßig 0,01 mm. Der Test umfasst Dreiecksflächen und vollständig eingeschlossene Boxen in geschlossenen Volumenkörpern. Offene Flächen erlauben nur die Schnittprüfung. Kontakt, thermischer Betrieb, Steckkräfte, Toleranzen und der gesamte Montageablauf sind gesondert nachzuweisen.
+
+## Load-bearing changes in 0.17.0
+
+A watertight single solid can still contain a dead-end rib. For structural work, set `load_bearing: true` in the project PDM and record the load paths before detailing. Run `scripts/structure_gate.py pdm.json --meshes MESH_DIR` before freezing a review baseline. Use `--release` for the release check. Verify the review evidence against the exact mesh set being archived and again against the set being exported. For a frame with redundant load paths, set `structural_profile` to `redundant` and enumerate critical paths and load cases under `structural_review.requirements`. An engineering hold is an archive state. It has no printing authority.
+
+1. Mark a rear and front witness *inside* each intended member. Clip the rest of the assembly away so alternate branches cannot hide a local gap. Check connected components, overlap through consecutive sections and terminal faces. Inspect each junction on both sides. A one-piece shell, screenshot or a smooth fillet alone is insufficient.
+2. Define loads, reactions, process assumptions, clearance budgets and bending limits. Use `stiffness.py` for isolated members, then resolve marginal cases with assembly analysis. Review solver residuals, mesh sensitivity and fixture assumptions for each load case. Resolve material behaviour, screw compliance, support scars and measured stiffness on specimens.
+3. Run `fdm_check.py` across the orientations of every distinct printed instance and cassette. Inspect contact area, ledges, bridge spans, support access, removal direction, minimum joint gap and the actual slicing result. Flag any inaccessible support or captive part without a breakout test. A bounding-box fit alone never qualifies a print.
+4. Save the resulting reports under `structural_review` in the PDM. Link the frame key through `mesh`, the installed folder through `mesh_dir`, and the evidence through `structure`, `stiffness` and `fdm`. Re-run on any changed mesh or print recipe. Keep G1 in rework and G2 on hold with no release list when structural questions remain. Confirm closure through a dated review and the checks on the physical part. See `test_structure_gate.py` for regression cases. All existing form, assembly, tooling, electrical, optical and final print checks still apply.

@@ -5,6 +5,8 @@ description: Use when the project owner wants a small printed mechanism around a
 
 # Printed mechanism: idea to print bed in one night
 
+**Every revision** · Follow the [mandatory fastener review](../engineering-harness/references/fastener-review.md). Run the review in the required mechanism pose and the complete service pose. Include pins, sleeves, the servo flange and any cable or cover fitted later. Missing evidence or findings block even a draft plate.
+
 The reference run is the OBX-G-100 mini parallel gripper (10–11 Dec 2026). Lukas called the result "ultra gut". It took about 8 hours from "Was wäre der kleinste funktionale Greifer" to a checked v0.4 with PDM baselines. Its full source is in `${CLAUDE_PLUGIN_ROOT}/templates/servo-mechanism/`. Start every new mechanism from those files, not from an empty page.
 
 All engineering-harness rules apply: form pass, every fastener has a pair, tool access, retention, documents follow the model, no G2 for Claude's own work, require the print operator’s authorization before printing. This skill adds the order of work and the tricks that made the mechanism loop fast.

@@ -1,6 +1,8 @@
 # Checks: scripts and inputs
 
-Run the scripts with the Python interpreter in your project environment. Most mesh checks use NumPy and trimesh, and boolean checks use manifold3d. See `toolchain.md` for dependencies by task. Each script prints a PASS/FAIL line and exits 1 on FAIL, writes JSON with `--json`, and that JSON goes into `pdm.json["checks"]` and the baseline.
+**R-FASTENER · Every configuration and revision.** Follow the [fastener review](fastener-review.md). Link each CAD ID to the BOM, assembly stage, joint limits, tool, service route and findings. Embed the complete report in the PDM baseline. An unresolved review blocks plates including drafts and G2 release. The evidence must match the installed meshes, BOM and checker version.
+
+Run the scripts with the Python interpreter in your project environment. Most mesh checks use NumPy and trimesh, and boolean checks use manifold3d. See `toolchain.md` for dependencies by task. Use each script’s help for exit codes and report flags. Most support `--json` for evidence in `pdm.json["checks"]`. The fastener gate uses `--out` on build and exit 2 for a measured HOLD. Embed its full report at the top level under `fastener_review`.
 
 | Script | Input | Answers |
 |---|---|---|
@@ -8,6 +10,7 @@ Run the scripts with the Python interpreter in your project environment. Most me
 | `stiffness.py cases.json` | load cases (see script doc) | deflection, stress vs limit, stiffness, first natural frequency |
 | `clash_check.py out/render_meshes --allow allow.json` | world-frame meshes, cables as `BUY_cable*`/`BUY_ffc*`/`BUY_plug*` | solid-solid overlaps, cable-through-part, unchecked pairs |
 | `fov_check.py out/render_meshes sensors.json` | camera/sensor pose, direction, FOV | which parts sit in which view and how much of the image |
+| `fastener_gate.py build pdm.json plan.json --meshes MESH_DIR --out review.json` | full hardware, BOM and poses | head, shaft, tip, seat, tool, handle, hand and service access |
 | `access_check.py out/render_meshes fasteners.json` | screw head points, tool axis, tool envelope, parts present | blocked tool paths |
 | `sweep_check.py out/render_meshes steps.json` | assembly order with insertion directions | jams per step |
 | `tolerance_stack.py chains.json` | functional chains | worst case, RSS, Monte Carlo |
@@ -19,7 +22,7 @@ Run the scripts with the Python interpreter in your project environment. Most me
 ## Mesh conventions
 
 - World frame, mm, z up. One STL per part. Bought parts start with `BUY_`. Cables, FFCs and plugs start with `BUY_cable`, `BUY_ffc`, `BUY_plug` so the clash check treats them as cables.
-- Fastener heads and washers are exported as their own meshes (`fast_*`) so they are clash-checked.
+- Export a single continuous mesh per screw including its head, shank and tip (`HWS_*`). Use separate washer (`HWW_*`), nut (`HWN_*`), pin (`HWP_*`) and insert (`HWI_*`) meshes.
 - Alternative configurations (e.g. handle vs arm flange) are declared in `allow.json` with a reason, never silently ignored.
 - Bought meshes that are not watertight (vendor CAD) are reported as "unchecked"; give them a watertight envelope mesh (`BUY_x_env`) for the checks.
 
@@ -78,3 +81,21 @@ Naming for hardware geometry: HWS_ screw/bolt/plunger, HWI_ insert, HWN_ nut, HW
 
 ## form_check.py / form_round.py (10 Dec 2026)
 `form_round.py form.stl tools.stl out.stl --r-in 3 --r-out 1.5 --pitch 0.3` rounds the outer form in 3D (SDF closing = fillets in every internal corner, opening = rounded outer edges) and re-applies the exact functional cuts. `form_check.py part.stl --allow allow.json` scores sharp edges (dihedral >= 60 deg) per sqrt(area) outside the allowed functional zones: concave (notches) FAIL > 1.5, convex (unbroken edges) WARN > 0.6. Calibration: OBX-G-101 Rev A (box-on-box) 2.06 / 1.87 FAIL; Rev C (rounded) 1.05 / 0.44 PASS. Tighten the limits as more parts pass. Look at the render too: the score does not replace judging the form.
+
+## 0.14.0 · Einbaulage und Service
+Mit `python -B scripts/datum_keepout.py MESHES SPEC --json out.json` die Baugruppe in Millimetern prüfen. Das Beispiel in `examples/centering-spec.json` beschreibt die Referenzkontur frame und begrenzte Abstände der Hüllmitten datums in XY. Positive oder negative X-, Y- oder Z-Richtung für die Prüfvolumina keepouts wählen, Maße und Annahmen im Projekt festhalten. `half` bezeichnet halbe Kantenlängen eines quaderförmigen Abzugsraums in XYZ, die Achse des Abzugs wird durch length ersetzt. Alternativ erweitert margin den Hüllquerschnitt in den beiden anderen Richtungen. Der Spalt gap vom Bauteil beträgt standardmäßig 0,01 mm. Der Test umfasst Dreiecksflächen und vollständig eingeschlossene Boxen in geschlossenen Volumenkörpern. Offene Flächen erlauben nur die Schnittprüfung. Kontakt, thermischer Betrieb, Steckkräfte, Toleranzen und der gesamte Montageablauf sind gesondert nachzuweisen.
+
+## 0.15.0 · Einlasstiefe
+In datum_keepout.py stützt sich recess_min_mm auf die Außenfläche der unter frame spezifizierten Hülle entlang normal, z. B. +Z. Positive Werte liegen unter der Rahmenoberkante. center kann den Mittelpunkt des Steckerquerschnitts in Weltkoordinaten ersetzen. Die axiale Grenze folgt weiter dem Bauteil. Siehe examples/centering-spec.json.
+
+## 0.16.0 · Einbauraum
+package_volume.py PARENT MESHES POSES RESULT --max-ratio 0.5 vergleicht binäre STL-Sätze in Millimetern im gleichen Weltbezug. POSES ordnet jeder Stellung die bewegten Mesh-Namen und starren 3×4-Transformationen zu. Für eine geschlossene Pose genügt ein einzelner leerer Transformationssatz. Beschränkende Teile und größtes Volumenverhältnis protokollieren. In datum_keepout.py verschiebt reference_shift_mm den XY-Zielbezug zur tatsächlichen Fensteröffnung. Den Wert mit dem CAD-Maß belegen.
+
+## Load-bearing changes in 0.17.0
+
+A watertight single solid can still contain a dead-end rib. For structural work, set `load_bearing: true` in the project PDM and record the load paths before detailing. Run `scripts/structure_gate.py pdm.json --meshes MESH_DIR` before freezing a review baseline. Use `--release` for the release check. Verify the review evidence against the exact mesh set being archived and again against the set being exported. For a frame with redundant load paths, set `structural_profile` to `redundant` and enumerate critical paths and load cases under `structural_review.requirements`. An engineering hold is an archive state. It has no printing authority.
+
+1. Mark a rear and front witness *inside* each intended member. Clip the rest of the assembly away so alternate branches cannot hide a local gap. Check connected components, overlap through consecutive sections and terminal faces. Inspect each junction on both sides. A one-piece shell, screenshot or a smooth fillet alone is insufficient.
+2. Define loads, reactions, process assumptions, clearance budgets and bending limits. Use `stiffness.py` for isolated members, then resolve marginal cases with assembly analysis. Review solver residuals, mesh sensitivity and fixture assumptions for each load case. Resolve material behaviour, screw compliance, support scars and measured stiffness on specimens.
+3. Run `fdm_check.py` across the orientations of every distinct printed instance and cassette. Inspect contact area, ledges, bridge spans, support access, removal direction, minimum joint gap and the actual slicing result. Flag any inaccessible support or captive part without a breakout test. A bounding-box fit alone never qualifies a print.
+4. Save the resulting reports under `structural_review` in the PDM. Link the frame key through `mesh`, the installed folder through `mesh_dir`, and the evidence through `structure`, `stiffness` and `fdm`. Re-run on any changed mesh or print recipe. Keep G1 in rework and G2 on hold with no release list when structural questions remain. Confirm closure through a dated review and the checks on the physical part. See `test_structure_gate.py` for regression cases. All existing form, assembly, tooling, electrical, optical and final print checks still apply.

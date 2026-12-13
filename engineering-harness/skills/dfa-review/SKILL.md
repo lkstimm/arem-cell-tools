@@ -5,6 +5,8 @@ description: Holistic design-for-assembly / design-for-print pass on a mechanica
 
 # DFA review (Boothroyd-Dewhurst, adapted to FDM)
 
+**Every revision** · Follow the [mandatory fastener review](../engineering-harness/references/fastener-review.md). Use the access results to challenge hardware count, assembly order and tool changes before accepting an architecture. Missing evidence or findings block even a draft plate.
+
 Lukas, 4 Dec 2026: "Why aren't you thinking holistically? Challenging designs, pushing back, DFA, optimizing for
 print in place, as much print as possible, creative ways." This pass is not optional and not a summary: its job is to
 delete parts and fasteners and to say no to features that cost more than they give. Run it BEFORE detailing

@@ -46,7 +46,9 @@ def main():
         for f in sorted(glob.glob(os.path.join(a.meshes, "BUY_*.stl"))):
             m = os.path.basename(f)[:-4]
             if m.startswith(("BUY_cable", "BUY_ffc", "BUY_plug")): continue
-            if not any(b.get("mesh") and match(m, [b["mesh"]]) for b in P.get("bought", [])): issues.append(f"mesh {m}: no BOM line")
+            rule=next((x for x in P.get("part_ids",[]) if match(m,[x["pattern"]])),{})
+            if rule.get("included_in") and any(x.get("id")==rule["included_in"] for x in P.get("bought",[])): continue
+            if not any(b.get("mesh") and match(m, [q.strip() for q in b["mesh"].split(",")]) for b in P.get("bought", [])): issues.append(f"mesh {m}: no BOM line")
     for r in rows: print(f"{r['kind'][:4]} {str(r['qty']):>6} {r['name'][:46]:46s} {str(r['status']):9s} {r['stock']:22s} {'link' if r['source'].startswith('http') else 'NO LINK'}")
     for i in issues: print("  ISSUE", i)
     if hold: print("  HOLD (assumed dims):", ", ".join(hold))

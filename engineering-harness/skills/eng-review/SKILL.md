@@ -5,6 +5,8 @@ description: Run an engineering gate review (G1 design, G2 release to print, G3 
 
 # Engineering gate review
 
+**Every revision** · Follow the [mandatory fastener review](../engineering-harness/references/fastener-review.md). Independently replay the baseline against its full CAD. Check inventory, physical reach, the mating faces in section and the reverse sequence. Reject changed evidence or a waiver of an unresolved path. Missing evidence or findings block even a draft plate.
+
 An engineering review identifies findings before the build or print operator receives the package.
 
 1. **Pick the gate** (G1-G4, see `engineering-harness/references/design-cycle.md`). If unclear: G2 when print files exist, G1 otherwise.

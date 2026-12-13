@@ -1,5 +1,7 @@
 # Design cycle: V-model loop + flywheel
 
+**R-FASTENER · Every configuration and revision.** Follow the [fastener review](fastener-review.md). Link each CAD ID to the BOM, assembly stage, joint limits, tool, service route and findings. Embed the complete report in the PDM baseline. An unresolved review blocks plates including drafts and G2 release. The evidence must match the installed meshes, BOM and checker version.
+
 The same discipline as software engineering: a V-model per version, closed into a lying eight (∞), with the lessons flywheel feeding every next turn. Every step leaves a record in `pdm.json` so the artifact shows where the version stands.
 
 ```

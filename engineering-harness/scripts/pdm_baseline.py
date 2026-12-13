@@ -12,18 +12,17 @@ import argparse, base64, datetime, glob, hashlib, json, os, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def gate_statuses(pdm):
-    """Read the gate map or the named gate records used by the PDM explorer."""
-    gates = pdm.get("gates", {})
-    if isinstance(gates, dict):
-        return dict(gates)
-    statuses = {}
-    for gate in gates:
-        key = gate["id"]
-        if key in statuses:
-            raise ValueError(f"duplicate gate {key}")
-        statuses[key] = gate.get("status", "open")
-    return statuses
+if __package__:
+    from . import fastener_gate
+    from .structure_gate import enforce, gate_statuses, master_directory
+else:
+    # runpy.run_path() does not put this script's directory on sys.path.
+    sys.path.insert(0, HERE)
+    try:
+        import fastener_gate
+        from structure_gate import enforce, gate_statuses, master_directory
+    finally:
+        sys.path.pop(0)
 
 
 def print_gate_passed(status):
@@ -44,6 +43,20 @@ def main():
     a = ap.parse_args()
     P = os.path.abspath(a.project); dst = os.path.join(P, "baselines", a.version)
     if os.path.exists(dst): sys.exit(f"baseline {a.version} exists - make a new version instead of overwriting")
+    pdm_p = os.path.join(P, "pdm.json")
+    pdm = fastener_gate.load_json(pdm_p)
+    installed = os.path.join(P, a.meshes) if a.meshes else None
+    try:
+        check = enforce(pdm, installed)
+        if installed is None and (fastener_gate.mesh_names(os.path.join(P, "render_meshes"))
+                                  or fastener_gate.mesh_names(os.path.join(P, "meshes"))
+                                  or fastener_gate.mesh_names(os.path.join(P, "out", "render_meshes"))):
+            if any(fastener_gate.required(pdm, fastener_gate.mesh_names(os.path.join(P, sub)))
+                   for sub in ("render_meshes", "meshes", "out/render_meshes")):
+                raise ValueError("fastener review requires --meshes")
+        hardware = fastener_gate.enforce(pdm, installed, revision=a.version)
+    except (ValueError, KeyError, OSError, TypeError) as exc:
+        sys.exit(f"FAIL {exc}")
     os.makedirs(dst)
     def cp(src, sub=""):
         d = os.path.join(dst, sub); os.makedirs(d, exist_ok=True); shutil.copy2(src, d)
@@ -51,16 +64,30 @@ def main():
         for f in glob.glob(os.path.join(P, pat)): cp(f, "files")
     if a.meshes:
         for f in glob.glob(os.path.join(P, a.meshes, "*.stl")): cp(f, "render_meshes")
+    if check["status"] != "N/A":
+        # Retain print-in-place masters and recheck the actual copied bytes.
+        for stem in pdm["structural_review"]["fdm"].get("masters", {}):
+            retained = os.path.join(dst, "files", stem + ".stl")
+            if not os.path.isfile(retained) or sha(retained) != check["verified_stl"][stem]:
+                cp(master_directory(installed) / (stem + ".stl"), "files")
+        enforce(pdm, os.path.join(dst, "render_meshes"))
+    if hardware is not None:
+        # Keep the replayable evidence inside both the frozen PDM and the manifest.
+        if any(sha(os.path.join(dst, "render_meshes", name + ".stl")) != value
+               for name, value in hardware["meshes"].items()):
+            sys.exit("FAIL installed fastener evidence changed while copying")
     if a.glb:
         g = os.path.join(P, a.glb); cp(g)
         open(os.path.join(dst, "model_glb_b64.txt"), "w").write(base64.b64encode(open(g, "rb").read()).decode())
     for pat in a.checks:
         for f in glob.glob(os.path.join(P, pat)): cp(f, "checks")
-    pdm_p = os.path.join(P, "pdm.json"); pdm = json.load(open(pdm_p))
     hv = json.load(open(os.path.join(HERE, "..", ".claude-plugin", "plugin.json"))).get("version")
     entry = dict(version=a.version, date=datetime.date.today().isoformat(), parent=a.parent, summary=a.summary,
                  closes=[c for c in a.closes.split(",") if c], harness_version=hv,
                  gates=gate_statuses(pdm))
+    if hardware is not None:
+        entry["fastener_review"] = dict(sha256=fastener_gate.digest(hardware),
+                                           status=hardware["status"], count=len(hardware["rows"]))
     pdm.setdefault("baselines", []).append(entry); pdm["baseline"] = a.version; pdm["harness_version"] = hv
     for f in pdm.get("findings", []):
         if f.get("id") in entry["closes"]: f["status"] = f"fixed in {a.version}"

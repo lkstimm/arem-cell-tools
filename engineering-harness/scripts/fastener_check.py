@@ -45,12 +45,16 @@ def stations(c, ax, t, r, solids, step=0.25):
     e1 = np.cross(ax, [1, 0, 0] if abs(ax[0]) < .9 else [0, 1, 0]); e1 /= np.linalg.norm(e1); e2 = np.cross(ax, e1)
     ring = [(r + 0.45) * (np.cos(a) * e1 + np.sin(a) * e2) for a in np.linspace(0, 2 * np.pi, 8, endpoint=False)]
     ts = np.arange(t.min() + 0.2, t.max() - 0.2, step); out = []
-    for ti in ts:
-        p0 = c + ax * ti; P = np.array([p0 + q for q in ring]); hit = []
-        for n, m in solids.items():
-            if np.all(m.bounds[0] - 3 < p0) and np.all(m.bounds[1] + 3 > p0) and m.contains(P).sum() >= 5: hit.append(n)
-        out.append((ti - t.min(), hit))
-    return out
+    # Same eight-point vote, grouped by part to avoid thousands of ray queries.
+    centers = c + ts[:,None] * ax
+    station_points = centers[:,None,:] + np.array(ring)
+    hits = [[] for _ in ts]
+    for n,m in solids.items():
+        ids = np.where(np.all((m.bounds[0]-3<centers) & (m.bounds[1]+3>centers),axis=1))[0]
+        if len(ids):
+            inside = m.contains(station_points[ids].reshape(-1,3)).reshape(len(ids),len(ring))
+            for i in ids[inside.sum(axis=1)>=5]: hits[i].append(n)
+    return list(zip(ts-t.min(),hits))
 
 
 def spans(st):
@@ -142,7 +146,7 @@ def main():
         except Exception as ex: ed = {}; r.setdefault("warn", []).append(f"edge check failed: {type(ex).__name__}")
         r["edge"] = ed
         has_insert = any(p.startswith("HWI") for p in sp)
-        r["warn"] = []
+        r.setdefault("warn", [])
         for pn, e in ed.items():
             need = 2.5 * d
             if e["centre_to_edge"] < need - 0.05:

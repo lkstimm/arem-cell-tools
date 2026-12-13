@@ -1,6 +1,6 @@
 ---
 name: engineering-harness
-description: Use for mechanical design work for the project owner - rigs, camera/sensor mounts, grippers, brackets, enclosures, fixtures, drone frames, anything 3D printed or bolted together. Triggers include "design a mount/rig/holder/gripper", "CAD", "STL", "print it", "FDM", "Baseline", "PDM", "Einkaufsliste", "BOM", "passt das?", "clash", "Kabel", "Stecker", "Festigkeit", "Design-Review", "AprilTag", "Lidar-Sicht", "text-to-cad", "build123d", "Gelenk", "Kollision", "Anschlag", "Zeichnung", "DFM". Runs the V-model design cycle with gates, the mandatory checks, cable/connector envelopes, inventory, the PDM artifact standard with incremental publishing and the design log.
+description: Use for mechanical design work for the project owner - rigs, camera/sensor mounts, grippers, brackets, enclosures, fixtures, drone frames, anything 3D printed or bolted together. Triggers include "design a mount/rig/holder/gripper", "CAD", "STL", "print it", "FDM", "Baseline", "PDM", "Einkaufsliste", "BOM", "passt das?", "clash", "Kabel", "Stecker", "Festigkeit", "Design-Review", "AprilTag", "Lidar-Sicht", "text-to-cad", "build123d", "Gelenk", "Kollision", "Anschlag", "Zeichnung", "DFM". Use for screw access, Schraubenwege, Montage, Kopfsitz and service checks. Runs the V-model design cycle with gates, the mandatory checks, cable/connector envelopes, inventory, the PDM artifact standard with incremental publishing and the design log.
 ---
 
 # Engineering harness
@@ -33,6 +33,10 @@ Before the first design step of a session read `references/lessons.md` (the corr
 | `references/toolchain.md` | text-to-cad (`cad`), legacy CadQuery, remote sessions and publishing |
 | skill `printed-mechanism` + `templates/servo-mechanism/` | any small mechanism around a bought actuator (gripper, servo joint, linkage, gears): the proven overnight loop and its source files |
 
+## Mandatory fastener review on every revision
+
+Read [Fastener review](references/fastener-review.md) before choosing hardware. Reconcile the complete assembly with the BOM. Model the fastener, its bearing face, mate, insertion aid and actual tool. Run `scripts/fastener_gate.py` for every variant after each change. Compare insertion in the real sequence with removal in the assembled service pose. Show the head, tip, shaft, driver, handle, hand, limiting obstacles and any reverse order in the evidence. Keep unverified joints and blocked access on HOLD. This applies to draft plates too. Carry findings to the next baseline and add a regression for each new failure mode.
+
 ## Start of every design
 
 Ask (AskUserQuestion, one round, only what is not already known):
@@ -54,6 +58,7 @@ Then, before modelling anything new:
 5. **Publish the raw state immediately** (label "vX.n Rohstand, Checks laufen") — use the project’s workspace to share incremental progress. Then verify with the scripts in `${CLAUDE_PLUGIN_ROOT}/scripts` (details in `references/checks.md`). All of them, every version:
    - `cad_bridge.py` first (text-to-cad models): exact interference as built, at every mechanism state and swept through each joint's range; joint stops from geometry; writes the meshes for all checks below
    - `fdm_check.py` printability + bed fit (A1 mini unless told otherwise)
+   - **Mandatory structural review** for every load-bearing design. Set the PDM load_bearing flag. Verify the intended local connection of each web and both of its endpoints independently of overall body count. Include the matched load cases, physical validation status, six orientation trials per printed mesh and support access for every captive assembly. Run `structure_gate.py` before baseline creation and `--release` before print. Failed or incomplete evidence keeps G1 in rework and G2 on hold. Follow references/checks.md.
    - `stiffness.py` rough strength/stiffness on every load path incl. split-plate seams and towers (natural frequency vs. rotating sensors: f1 > 2 × rotor frequency)
    - `clash_check.py` no part through another part, **no cable or plug through any part** (cad has no cable semantics; this stays mandatory)
    - `fov_check.py` every camera (incl. the phone's) and display has a free view cone
@@ -86,7 +91,7 @@ Lukas, 4 Dec 2026: "HW is unforgiving - QA/review, test fit, clearance etc. befo
 4. **Print checks per part in print orientation:** `fdm_check.py` (support 0 mm² or justified, no floating islands, bridges <= 10 mm), bed fit on the agreed printer.
 5. **Fit coupons first.** For every new bought-part pocket print a 10-20 minute coupon (just the pocket wall + one screw boss) and have the project owner test-fit the real part before the full part goes on the plate. Coupons are their own plate in the export.
 6. **G2 review** by a fresh reviewer from the files only (`/eng-review`), with all checks re-run on the frozen baseline. G2 writes `gates.G2` and the list `released` (part names) into `pdm.json`.
-7. **Print files only from a released baseline:** `scripts/bambu_3mf.py plates.json out/ --pdm pdm.json` refuses to export unless G2 passed and every part is released. Anything earlier is exported with `--draft` and every file name starts with `DRAFT_NOT_RELEASED_`. Partial release is fine (e.g. cam pods released, LCD head held) and is said in one line.
+7. **Print files only from a released baseline:** `scripts/bambu_3mf.py plates.json out/ --pdm pdm.json` refuses to export unless G2 passed and every part is released. After the mandatory geometry and QA checks pass, a pre-release study can be exported with `--draft` and every file name starts with `DRAFT_NOT_RELEASED_`. Partial release is fine (e.g. cam pods released, LCD head held) and is said in one line.
 8. **Never hand over print files and the bad news in the same message**: if a check fails, the failing part is not in the package.
 
 ## Estimated dimensions (HOLD) - always offer the three ways out
@@ -126,3 +131,12 @@ Until resolved, dependent features get adjustment (slots, float, shims) and the 
 ## Report format (chat)
 
 What changed and whether it passes; check results with numbers; what got worse; decisions needed from the project owner; HOLD items with the three ways out; order list from inventory; one next step. The artifact and the design log carry the detail.
+
+### 0.14.0 · Anforderungen an zentrierte Einbauten
+Bei zentral angeordneten Modulen R-ID für Bezugskontur, Mittelpunktversatz im Grundriss und Servicevolumen aufnehmen. Mit datum_keepout.py in references/checks.md prüfen.
+
+### 0.15.0 · Anforderung für eingelassene Module
+Lokale Schutzebene und Mindesteinlass als Anforderung aufnehmen. Für datums normal und recess_min_mm in datum_keepout.py nutzen. Außerhalb der Mitte sitzende Buchsen am Mund messen. Kabel und Moment beim Versetzen neu bestimmen.
+
+### 0.16.0 · Volumenziel
+Bei Forderungen zur Bauraumreduktion eine Anforderung für die identische Hüllraumdefinition im Elternstand und Kandidaten anlegen. Über alle relevanten Stellungen mit package_volume.py auswerten. Materialvolumen, Anschlussräume und Bewegungshülle getrennt angeben.

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Bambu Studio export: one .3mf per plate, parts already in print orientation, named objects, per-object settings.
 
-Usage: bambu_3mf.py plates.json OUT_DIR [--pdm pdm.json] [--draft]
+Usage: bambu_3mf.py plates.json OUT_DIR --pdm pdm.json [--draft]
 
 Release gate (hardware is unforgiving): without --draft the export only runs when pdm.json says
 gates.G2 == "pass" (or "pass with waivers") and every part on the plates is listed in pdm.json["released"].
-With --draft every file name starts with DRAFT_NOT_RELEASED_ so nobody prints it by accident.
+The PDM and the fastener review are checked for drafts too. With --draft every file name starts with DRAFT_NOT_RELEASED_ so nobody prints it by accident.
 
 plates.json (per part optional "settings": {...} overrides the plate defaults for that object only):
 {"printer": "a1mini",                 # a1mini 180 | p1s 256 | x1 256 | big 400
@@ -17,7 +17,12 @@ Material/profile (PETG, 0.2 mm) are chosen in Bambu Studio; the per-object setti
 import json, os, sys, argparse
 import trimesh, numpy as np, zipfile
 from trimesh.transformations import rotation_matrix as R
-from pdm_baseline import gate_statuses, print_gate_passed
+if __package__:
+    from . import structure_gate, fastener_gate
+    from .pdm_baseline import gate_statuses, print_gate_passed
+else:
+    import structure_gate, fastener_gate
+    from pdm_baseline import gate_statuses, print_gate_passed
 def load(path, rx=0, ry=0, rz=0):
     m=trimesh.load(path, force='mesh')
     for a,ax in ((rx,[1,0,0]),(ry,[0,1,0]),(rz,[0,0,1])):
@@ -52,7 +57,7 @@ def pack(items):
     return out
 
 SET={}; PER={}   # PER: object name -> per-object settings that override SET (e.g. support only under a print-in-place part)
-def write3mf(path, objs, note):
+def write3mf(path, objs, note, proof=None, hardware_proof=None, draft=False):
     verts=[];res=[];items=[];cfg=[]
     for i,(name,m) in enumerate(objs,1):
         c=m.bounds.mean(0); c[2]=0; m=m.copy(); m.apply_translation(-c)
@@ -75,23 +80,45 @@ def write3mf(path, objs, note):
         z.writestr('[Content_Types].xml',ct); z.writestr('_rels/.rels',rels)
         z.writestr('3D/3dmodel.model',model); z.writestr('Metadata/model_settings.config',msc)
 
+        if proof:
+            z.writestr('Metadata/structural_review.sha256',proof)
+        if hardware_proof:
+            z.writestr(fastener_gate.PROOF,fastener_gate.seal(z,hardware_proof,draft))
+
+
 def main():
     global BED, SET
     ap=argparse.ArgumentParser(); ap.add_argument('plates'); ap.add_argument('out'); ap.add_argument('--pdm'); ap.add_argument('--draft',action='store_true')
+    ap.add_argument('--meshes', help='installed structural review STL directory')
     a=ap.parse_args(); P=json.load(open(a.plates)); BED=BEDS[P.get('printer','a1mini')]
     SET=P.get('settings',{"wall_loops":4,"sparse_infill_density":"25%","sparse_infill_pattern":"gyroid","enable_support":0})
     names=[q['name'] for pl in P['plates'] for q in pl['parts']]
+    proofs=[None]*len(P['plates'])
     pre=''
+    if not a.pdm:
+        a.pdm=os.path.join(os.path.dirname(os.path.abspath(a.plates)), 'pdm.json')
+    try:
+        pdm=fastener_gate.load_json(a.pdm)
+        root=structure_gate.mesh_directory(pdm,a.pdm,a.meshes)
+        hardware=fastener_gate.enforce(pdm,root,release=not a.draft,plate=True,pdm_file=a.pdm)
+        hardware_proofs=[fastener_gate.plate_proof(pdm,hardware,P,pl) for pl in P['plates']]
+    except (ValueError,OSError,KeyError,TypeError) as exc:
+        sys.exit(f'FAIL fastener gate (check --pdm and --meshes): {exc}')
     if not a.draft:
-        if not a.pdm: sys.exit('FAIL release gate: pass --pdm pdm.json (G2 status + released parts) or --draft')
-        pdm=json.load(open(a.pdm)); g=gate_statuses(pdm).get('G2', 'open')
+        g=gate_statuses(pdm).get('G2', 'open')
+        try:
+            root=structure_gate.mesh_directory(pdm,a.pdm,a.meshes)
+            check=structure_gate.enforce(pdm,root,release=True)
+            proofs=[structure_gate.plate_proof(pdm,check,P,pl) for pl in P['plates']]
+        except (ValueError,OSError) as exc:
+            sys.exit(f'FAIL release gate: {exc}')
         rel=set(pdm.get('released',[]))
         if not print_gate_passed(g): sys.exit(f'FAIL release gate: G2 is "{g}". Run /eng-review first, or export with --draft.')
         miss=[n for n in names if n not in rel]
         if miss: sys.exit(f'FAIL release gate: not released in pdm.json: {miss}')
     else: pre='DRAFT_NOT_RELEASED_'
     os.makedirs(a.out,exist_ok=True)
-    for pl in P['plates']:
+    for pl,proof,hardware_proof in zip(P['plates'],proofs,hardware_proofs):
         its=[]
         for q in pl['parts']:
             m=load(q['stl'],q.get('rx',0),q.get('ry',0),q.get('rz',0))
@@ -99,6 +126,6 @@ def main():
                 nm=q['name']+(f'_{k+1}' if q.get('qty',1)>1 else ''); its.append((nm,m))
                 if q.get('settings'): PER[nm]=q['settings']
         objs=pack(its); fn=os.path.join(a.out,pre+pl['name'].replace(' ','_')+f"_{P.get('printer','a1mini')}.3mf")
-        write3mf(fn,objs,pl['name'])
+        write3mf(fn,objs,pl['name'],proof,hardware_proof,draft=a.draft)
         print('ok',fn,len(objs),'objects, all watertight' if all(m.is_watertight for _,m in objs) else 'NOT WATERTIGHT')
 if __name__=='__main__': main()

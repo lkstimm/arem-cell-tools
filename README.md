@@ -11,7 +11,7 @@ claude plugin install engineering-harness@arem-cell-tools
 
 Open a new Claude Code session and run `/engineering-harness:engineering-harness`. For example, ask it to plan a printed camera bracket, identify the dimensions that need measuring, and prepare the first design review. The plugin also includes skills for independent gate reviews, design for assembly, inventory and printed servo mechanisms.
 
-[Plugin source and setup](engineering-harness/) · [Download the Claude plugin](https://github.com/lkstimm/arem-cell-tools/releases/download/engineering-harness-v0.12.1/engineering-harness.plugin) · [Open the PDM example](https://arem-labs.lkstimm.chatgpt.site/open-source/explorer/)
+[Plugin source and setup](engineering-harness/) · [Download the Claude plugin](https://github.com/lkstimm/arem-cell-tools/releases/download/engineering-harness-v0.18.0/engineering-harness.plugin) · [Open the PDM example](https://arem-labs.lkstimm.chatgpt.site/open-source/explorer/)
 
 ## Standalone tools
 
